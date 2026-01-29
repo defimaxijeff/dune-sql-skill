@@ -1,0 +1,1005 @@
+{
+  "sui": {
+    "suilend": {
+      "name": "Suilend",
+      "chain": "sui",
+      "type": "lending",
+      "addresses": {
+        "event_type_prefix": "0xf95b06141ed4a174f239417323bde3f209b972f5930d8521ea38a52aff3a6ddf"
+      },
+      "example_query": "SELECT * FROM sui.events WHERE event_type LIKE '0xf95b06141ed4a174f239417323bde3f209b972f5930d8521ea38a52aff3a6ddf%'"
+    },
+    "momentum": {
+      "name": "Momentum",
+      "chain": "sui",
+      "type": "dex",
+      "dune_project_name": "momentum",
+      "tables": {
+        "trades": "dex_sui.trades WHERE project = 'momentum'"
+      },
+      "example_queries": {
+        "trading_volume_by_user": "SELECT\n    sender AS address,\n    SUM(amount_usd) AS trading_volume\nFROM dex_sui.trades\nWHERE blockchain = 'sui' AND project = 'momentum'\nGROUP BY 1\nORDER BY 2 DESC",
+        "daily_volume": "SELECT\n    DATE_TRUNC('day', block_time) AS day,\n    SUM(amount_usd) AS volume\nFROM dex_sui.trades\nWHERE blockchain = 'sui' AND project = 'momentum'\nGROUP BY 1\nORDER BY 1 DESC",
+        "top_traders": "WITH trades AS (\n    SELECT\n        sender AS address,\n        SUM(amount_usd) AS trading_volume,\n        SUM(SUM(amount_usd)) OVER () AS total_trading_volume\n    FROM dex_sui.trades\n    WHERE blockchain = 'sui' AND project = 'momentum'\n    GROUP BY 1\n)\nSELECT\n    CASE \n        WHEN trading_volume / total_trading_volume >= 0.005 THEN CAST(address AS VARCHAR)\n        ELSE 'Others' \n    END AS tag,\n    SUM(trading_volume) AS trading_volume,\n    SUM(trading_volume) / SUM(SUM(trading_volume)) OVER () AS trading_volume_perc\nFROM trades\nGROUP BY 1\nORDER BY 2 DESC"
+      }
+    },
+    "cetus": {
+      "name": "Cetus",
+      "chain": "sui",
+      "type": "dex",
+      "dune_project_name": "cetus",
+      "tables": {
+        "trades": "dex_sui.trades WHERE project = 'cetus'"
+      },
+      "example_queries": {
+        "trade_size_distribution": "SELECT\n    CASE \n        WHEN amount_usd < 10 THEN '<$10'\n        WHEN amount_usd < 100 THEN '$10-$100'\n        WHEN amount_usd < 1000 THEN '$100-$1k'\n        WHEN amount_usd < 10000 THEN '$1k-$10k'\n        WHEN amount_usd < 100000 THEN '$10k-$100k'\n        WHEN amount_usd < 500000 THEN '$100k-$500k'\n        WHEN amount_usd < 1000000 THEN '$500k-$1M'\n        ELSE '$1M+'\n    END AS category,\n    COUNT(*) AS trade_count\nFROM dex_sui.trades\nWHERE blockchain = 'sui' AND project = 'cetus'\nGROUP BY 1\nORDER BY trade_count DESC",
+        "daily_volume": "SELECT\n    DATE_TRUNC('day', block_time) AS day,\n    SUM(amount_usd) AS volume,\n    COUNT(*) AS trade_count\nFROM dex_sui.trades\nWHERE blockchain = 'sui' AND project = 'cetus'\nGROUP BY 1\nORDER BY 1 DESC",
+        "top_pairs": "SELECT\n    token_pair,\n    SUM(amount_usd) AS volume,\n    COUNT(*) AS trade_count\nFROM dex_sui.trades\nWHERE blockchain = 'sui' AND project = 'cetus'\nGROUP BY 1\nORDER BY 2 DESC\nLIMIT 20"
+      }
+    },
+    "scallop": {
+      "name": "Scallop",
+      "chain": "sui",
+      "type": "lending",
+      "description": "Sui 链上的借贷协议",
+      "contracts": {
+        "core_lending_package": {
+          "address": "0xd384ded6b9e7f4d2c4c9007b0291ef88fbfed8e709bce83d2da69de2d79d013d",
+          "description": "Latest package id (13Jan2026)"
+        },
+        "core_lending_original": {
+          "address": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf",
+          "description": "The first version package"
+        },
+        "upgrade_cap": {
+          "address": "0x38527d154618d1fd5a644b90717fe07cf0e9f26b46b63e9568e611a3f86d5c1a",
+          "description": "Package upgrade capability"
+        },
+        "market": {
+          "address": "0xa757975255146dc9686aa823b7838b507f315d704f428cbadad2f4ea061939d9",
+          "description": "Main shared object - all lending markets, reserves, configurations"
+        },
+        "version": {
+          "address": "0x07871c4b3c847a0f674510d4978d5cf6f960452795e8ff6f189fd2088a3f6ac7",
+          "description": "Protocol version control object"
+        },
+        "admin_cap": {
+          "address": "0x09689d018e71c337d9db6d67cbca06b74ed92196103624028ccc3ecea411777c",
+          "description": "Capability object for privileged operations"
+        },
+        "x_oracle": {
+          "address": "0x93d5bf0936b71eb27255941e532fac33b5a5c7759e377b4923af0a1359ad494f",
+          "description": "Oracle object for price feeds"
+        },
+        "x_oracle_package": {
+          "address": "0xbf926dd6ecdd3bb5231659b739e20cf864dc12f13c5b4c8b939d00fa70350b3a",
+          "description": "Custom oracle adapter / price feed module"
+        },
+        "x_oracle_original": {
+          "address": "0x1478a432123e4b3d61878b629f2c692969fdb375644f1251cd278a4b1e7d7cd6",
+          "description": "XOracle first version package"
+        },
+        "obligation_access_store": {
+          "address": "0x733e30b7c94d619d78cb8f5bc4bfbb759ced9a531239028caabb2474e5be59c9",
+          "description": "Manages obligation lock/unlock keys"
+        },
+        "coin_decimals_registry": {
+          "address": "0xca5a5a62f01c79a104bf4d31669e29daa387f325c241de4edbe30986a9bc8b0d",
+          "description": "Registry for coin decimal information"
+        },
+        "protocol_query": {
+          "address": "0xbb6e3ffa494b543aa028cf8d3fb894be1a678b5fe710f7bb959df0e3c1acc0e8",
+          "description": "Package for query reserve pool data"
+        }
+      },
+      "example_queries": {
+        "scallop_events": "SELECT * FROM sui.events WHERE event_type LIKE '0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf%' OR event_type LIKE '0xd384ded6b9e7f4d2c4c9007b0291ef88fbfed8e709bce83d2da69de2d79d013d%'",
+        "market_interactions": "SELECT * FROM sui.events WHERE JSON_EXTRACT_SCALAR(parsed_json, '$.market') = '0xa757975255146dc9686aa823b7838b507f315d704f428cbadad2f4ea061939d9'"
+      }
+    }
+  },
+  "_meta": {
+    "description": "协议地址和合约信息，用于查询没有专属 decoded 表的协议",
+    "updated_at": "2026-01-29"
+  },
+  "ethereum": {
+    "lido": {
+      "name": "Lido",
+      "chain": "ethereum",
+      "type": "liquid_staking",
+      "contracts": {
+        "lido_steth": {
+          "address": "0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84",
+          "description": "Central staking pool - ETH deposits, stETH minting/burning, reward distribution"
+        },
+        "staking_router": {
+          "address": "0xFdDf38947aFB03C621C71b06C9C70bce73f12999",
+          "description": "Staking module manager - node operator modules, staking capacities"
+        },
+        "node_operators_registry": {
+          "address": "0x55032650b14df07b85bF18A3a3eC8E0Af2e028d5",
+          "description": "Node operator management - validator keys, operator limits"
+        },
+        "accounting_oracle": {
+          "address": "0x852deD011285fe67063a08005c71a85690503Cee",
+          "description": "Primary oracle for CL data - consensus layer balances"
+        },
+        "validators_exit_bus_oracle": {
+          "address": "0x0De4Ea0184c2ad0BacA7183356Aea5B8d5Bf5c6e",
+          "description": "Validator exit coordination"
+        },
+        "accounting": {
+          "address": "0x23ED611be0e1a820978875C0122F92260804cdDf",
+          "description": "Accounting logic processor - reward distribution, share rate"
+        },
+        "withdrawal_queue_erc721": {
+          "address": "0x889edC2eDab5f40e902b864aD4d7AdE8E412F9B1",
+          "description": "User withdrawal management - stETH withdrawal requests"
+        },
+        "withdrawal_vault": {
+          "address": "0xB9D7934878B5FB9610B3fE8A5e441e8fad7E293f",
+          "description": "CL withdrawal storage - holds ETH from CL withdrawals"
+        },
+        "burner": {
+          "address": "0xE76c52750019b80B43E36DF30bf4060EB73F573a",
+          "description": "stETH burning coordinator"
+        },
+        "deposit_security_module": {
+          "address": "0xfFA96D84dEF2EA035c7AB153D8B991128e3d72fD",
+          "description": "Deposit guardian system - controls beacon chain deposits"
+        },
+        "oracle_report_sanity_checker": {
+          "address": "0xf1647c86E6D7959f638DD9CE1d90e2F3C9503129",
+          "description": "Oracle report validation - enforces limits"
+        },
+        "hash_consensus_accounting": {
+          "address": "0xD624B08C83bAECF0807Dd2c6880C3154a5F0B288",
+          "description": "Oracle consensus mechanism for AccountingOracle"
+        },
+        "hash_consensus_vebo": {
+          "address": "0x7FaDB6358950c5fAA66Cb5EB8eE5147De3df355a",
+          "description": "Oracle consensus mechanism for VEBO"
+        },
+        "lido_locator": {
+          "address": "0xC1d0b3DE6792Bf6b4b37EccdcC24e45978Cfd2Eb",
+          "description": "Service locator registry - all protocol component addresses"
+        },
+        "aragon_agent_treasury": {
+          "address": "0x3e40D73EB977Dc6a537aF587D48316feE66E9C8c",
+          "description": "DAO treasury/admin - executes governance decisions"
+        },
+        "dual_governance": {
+          "address": "0xC1db28B3301331277e307FDCfF8DE28242A4486E",
+          "description": "Dual Governance orchestrator - proposal flow, escrow lifecycle"
+        },
+        "escrow": {
+          "address": "0x165813A31446a98c84E20Dda8C101BB3C8228e1c",
+          "description": "Holds stETH/wstETH/unstETH from users signaling opposition"
+        },
+        "emergency_protected_timelock": {
+          "address": "0xCE0425301C85c5Ea2A0873A2dEe44d78E02D2316",
+          "description": "Final timelock before proposal execution"
+        },
+        "admin_executor": {
+          "address": "0x23E0B465633FF5178808F4A75186E2F2F9537021",
+          "description": "Primary execution authority for Dual Governance"
+        }
+      },
+      "example_queries": {
+        "steth_transfers": "SELECT * FROM erc20_ethereum.evt_transfer WHERE contract_address = 0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84",
+        "withdrawal_requests": "SELECT * FROM ethereum.logs WHERE contract_address = 0x889edC2eDab5f40e902b864aD4d7AdE8E412F9B1"
+      }
+    },
+    "fluid": {
+      "name": "Fluid",
+      "chain": "ethereum",
+      "type": "lending",
+      "contracts": {
+        "liquidity_core": {
+          "address": "0x52Aa899454998Be5b000Ad077a46Bbe360F4e497",
+          "description": "Main liquidity layer holding all funds"
+        },
+        "lending_factory": {
+          "address": "0x54B91A0D94cb471F37f949c60F7Fa7935b551D03",
+          "description": "Factory for deploying fTokens"
+        },
+        "liquidity_resolver": {
+          "address": "0xca13A15de31235A37134B4717021C35A3CF25C60",
+          "description": "View functions for querying Liquidity data"
+        },
+        "lending_resolver": {
+          "address": "0x48D32f49aFeAEC7AE66ad7B9264f446fc11a1569",
+          "description": "View functions for fToken data"
+        },
+        "fweth": {
+          "address": "0x90551c1795392094FE6D29B758EcCD233cFAa260",
+          "description": "fToken for WETH"
+        },
+        "fusdc": {
+          "address": "0x9Fb7b4477576Fe5B32be4C1843aFB1e55F251B33",
+          "description": "fToken for USDC"
+        },
+        "fusdt": {
+          "address": "0x5C20B550819128074FD538Edf79791733ccEdd18",
+          "description": "fToken for USDT"
+        },
+        "fwsteth": {
+          "address": "0x2411802D8BEA09be0aF8fD8D08314a63e706b29C",
+          "description": "fToken for wstETH"
+        },
+        "fgho": {
+          "address": "0x6A29A46E21C730DcA1d8b23d637c101cec605C5B",
+          "description": "fToken for GHO"
+        },
+        "fusdtb": {
+          "address": "0x15e8c742614b5D8Db4083A41Df1A14F5D2bFB400",
+          "description": "fToken for USDtb"
+        },
+        "admin_module": {
+          "address": "0x53EFFA0e612d88f39Ab32eb5274F2fae478d261C",
+          "description": "A module of LiquidityResolver"
+        },
+        "user_module": {
+          "address": "0x2e4015880367b7C2613Df77f816739D97A8C46aD",
+          "description": "A module of LiquidityResolver"
+        },
+        "lending_rewards_rate_model": {
+          "address": "0x6cb89F03c444AF5De1A6d9665BBaAcbFfC3EBE83",
+          "description": "Used by fTokens for rewards"
+        },
+        "admin": {
+          "address": "0x2386DC45AdDed673317eF068992F19421B481F4c",
+          "description": "Admin roles"
+        },
+        "guardian": {
+          "address": "0x4F6F977aCDD1177DCD81aB83074855EcB9C2D49e",
+          "description": "Ability to stop or restrict the Liquidity pool"
+        },
+        "vault_factory": {
+          "address": "0x324c5Dc1fC42c7a4D43d92df1eBA58a54d13Bf2d",
+          "description": "Deploys new Vaults (T1-T4)"
+        },
+        "vault_resolver": {
+          "address": "0xA5C3E16523eeeDDcC34706b0E6bE88b4c6EA95cC",
+          "description": "Read-only helper to query Vault positions"
+        },
+        "vault_liquidation_resolver": {
+          "address": "0xd8d1a39b1Fe519113b6D8e1E82Dc92aedaD40948",
+          "description": "Liquidation-related info"
+        },
+        "vault_t1_admin": {
+          "address": "0x5dDf07980ADD152D518AE463269e1A97e93EE1a9",
+          "description": "Admin contract for VaultT1"
+        },
+        "vault_t1_secondary": {
+          "address": "0x98711192e2be92302cb6263e6fCf99169146b9FB",
+          "description": "Additional methods for VaultT1"
+        },
+        "vault_t2_admin": {
+          "address": "0x148807CFE7C285003A923411C6037eb3Fe0E7f1C",
+          "description": "Admin contract for VaultT2"
+        },
+        "vault_t3_admin": {
+          "address": "0x076a9fe6051d66b6281e8aC26a8278330274C004",
+          "description": "Admin contract for VaultT3"
+        },
+        "vault_t4_admin": {
+          "address": "0x644E0b92Ef00847184acB0679D2F116d1fA66659",
+          "description": "Admin contract for VaultT4"
+        },
+        "vault_secondary": {
+          "address": "0xB6FF36e7d04e6017E0323F1f92A8184370d48907",
+          "description": "Additional methods for VaultT2"
+        },
+        "vault_eth_usdc": {
+          "address": "0x0C8C77B7FF4c2aF7F6CEBbe67350A490E3DD6cB3",
+          "description": "Vault for ETH-USDC pair"
+        },
+        "vault_t2_weeth_eth_wsteth": {
+          "address": "0xb4a15526d427f4d20b0dAdaF3baB4177C85A699A",
+          "description": "VaultT2 DEX-weETH-ETH_wstETH"
+        },
+        "vault_t3_cbbtc_usdc_usdt": {
+          "address": "0x47b6e2c8a0cB072198f17ccC6C7634dCc7126c3E",
+          "description": "VaultT3 cbBTC_DEX-USDC-USDT"
+        },
+        "vault_t4_gho_usdc": {
+          "address": "0x20b32C597633f12B44CFAFe0ab27408028CA0f6A",
+          "description": "VaultT4 DEX-GHO-USDC"
+        },
+        "reserve_contract_proxy": {
+          "address": "0x264786EF916af64a1DB19F513F24a3681734ce92",
+          "description": "Call rebalances"
+        }
+      },
+      "example_queries": {
+        "liquidity_events": "SELECT * FROM ethereum.logs WHERE contract_address = 0x52Aa899454998Be5b000Ad077a46Bbe360F4e497",
+        "ftoken_transfers": "SELECT * FROM erc20_ethereum.evt_transfer WHERE contract_address IN (0x90551c1795392094FE6D29B758EcCD233cFAa260, 0x9Fb7b4477576Fe5B32be4C1843aFB1e55F251B33)"
+      }
+    },
+    "sparklend": {
+      "name": "SparkLend",
+      "chain": "ethereum",
+      "type": "lending",
+      "note": "Based on Aave V3 architecture, part of Spark Protocol (MakerDAO ecosystem)",
+      "contracts": {
+        "pool_proxy": {
+          "address": "0xC13e21B648A5Ee794902342038FF3aDAB66BE987",
+          "description": "Main Pool Contract (Proxy)"
+        },
+        "pool_implementation": {
+          "address": "0x5ae329203e00f76891094dcfedd5aca082a50e1b",
+          "description": "Pool Implementation Contract"
+        }
+      },
+      "related_contracts_note": "获取其他合约地址需要调用 PoolAddressesProvider: Pool.ADDRESSES_PROVIDER().getACLAdmin/getACLManager/getPoolConfigurator/getPoolDataProvider",
+      "example_queries": {
+        "pool_events": "SELECT * FROM ethereum.logs WHERE contract_address = 0xC13e21B648A5Ee794902342038FF3aDAB66BE987",
+        "supply_events": "SELECT * FROM spark_ethereum.Pool_evt_Supply",
+        "borrow_events": "SELECT * FROM spark_ethereum.Pool_evt_Borrow"
+      }
+    },
+    "maple_syrup": {
+      "name": "Maple/Syrup",
+      "chain": "ethereum",
+      "type": "lending",
+      "note": "Different vaults use the same MaplePool contract code",
+      "contracts": {
+        "syrup_usdc": {
+          "address": "0x80ac24aA929eaF5013f6436cdA2a7ba190f5Cc0b",
+          "description": "Syrup USDC Vault"
+        },
+        "syrup_usdt": {
+          "address": "0x356B8d89c1e1239Cbbb9dE4815c39A1474d5BA7D",
+          "description": "Syrup USDT Vault"
+        }
+      },
+      "example_queries": {
+        "vault_events": "SELECT * FROM ethereum.logs WHERE contract_address IN (0x80ac24aA929eaF5013f6436cdA2a7ba190f5Cc0b, 0x356B8d89c1e1239Cbbb9dE4815c39A1474d5BA7D)",
+        "decoded_events": "SELECT * FROM maple_ethereum.maplepool_evt_deposit"
+      }
+    },
+    "stader": {
+      "name": "Stader",
+      "chain": "ethereum",
+      "type": "liquid_staking",
+      "token": "ETHx",
+      "contracts": {
+        "stake_pools_manager": {
+          "address": "0xcf5EA1b38380f6aF39068375516Daf40Ed70D299",
+          "description": "Main ETH deposit entry point, mints ETHx"
+        },
+        "user_withdrawal_manager": {
+          "address": "0x9F0491B32DBce587c50c4C43AB303b06478193A7",
+          "description": "User withdrawal requests and claims"
+        }
+      },
+      "events": {
+        "deposited": {
+          "topic0": "0xf5681f9d0db1b911ac18ee83d515a1cf1051853a9eae418316a2fdf7dea427c5",
+          "signature": "Deposited(address indexed caller, address indexed owner, uint256 assets, uint256 shares)",
+          "contract": "StaderStakePoolsManager"
+        },
+        "deposit_referral": {
+          "topic0": "0x93e8717125380ada8257a121bc491ee690504d4d93610a2ed763d7d15d708aa8",
+          "signature": "DepositReferral(address indexed caller, address indexed owner, uint256 assets, uint256 shares, string referralId)",
+          "contract": "StaderStakePoolsManager"
+        },
+        "withdraw_request_received": {
+          "topic0": "0x5b2ce38527d3f69f0bf03c1a363829ba12d09551f8778a9b0b9e1285ec19721a",
+          "signature": "WithdrawRequestReceived(address indexed _msgSender, address _recipient, uint256 _requestId, uint256 _sharesAmount, uint256 _etherAmount)",
+          "contract": "UserWithdrawalManager"
+        },
+        "withdraw_request_referral": {
+          "topic0": "0x55626d69fbc900ede85be4fdb1001accaeddbaefeff42781bdd3251197839bbe",
+          "signature": "WithdrawRequestReferral(address indexed _msgSender, address _recipient, uint256 _requestId, uint256 _sharesAmount, uint256 _ethAmount, string _referralId)",
+          "contract": "UserWithdrawalManager"
+        },
+        "finalized_withdraw_request": {
+          "topic0": "0x12a00f5e4c3614409f2dd90dc5be91b9b64ef89bac58a5b034ec0094376dbd37",
+          "signature": "FinalizedWithdrawRequest(uint256 requestId)",
+          "contract": "UserWithdrawalManager"
+        },
+        "request_redeemed": {
+          "topic0": "0xc41189bc1876fc0625eb89bb16008df49e2dba7df50d91b9d3b78ef68a3ced50",
+          "signature": "RequestRedeemed(address indexed _sender, address _recipient, uint256 _ethTransferred)",
+          "contract": "UserWithdrawalManager"
+        },
+        "transferred_eth_to_user_withdraw_manager": {
+          "topic0": "0xfcf1373cbfb78832a864dcce3862324e51116876bd08423a61b5ed6d5c03f421",
+          "signature": "TransferredETHToUserWithdrawManager(uint256 amount)",
+          "contract": "StaderStakePoolsManager"
+        },
+        "eth_transferred_to_pool": {
+          "topic0": "0x0f4ee8a1358b01e75e0b5291e986fa643035327081fc296a9bb60449257e988a",
+          "signature": "ETHTransferredToPool(uint256 indexed poolId, address poolAddress, uint256 validatorCount)",
+          "contract": "StaderStakePoolsManager"
+        }
+      },
+      "example_queries": {
+        "deposits": "SELECT * FROM ethereum.logs WHERE contract_address = 0xcf5EA1b38380f6aF39068375516Daf40Ed70D299 AND topic0 = 0xf5681f9d0db1b911ac18ee83d515a1cf1051853a9eae418316a2fdf7dea427c5",
+        "withdrawals": "SELECT * FROM ethereum.logs WHERE contract_address = 0x9F0491B32DBce587c50c4C43AB303b06478193A7 AND topic0 = 0x5b2ce38527d3f69f0bf03c1a363829ba12d09551f8778a9b0b9e1285ec19721a"
+      }
+    },
+    "puffer": {
+      "name": "Puffer",
+      "chain": "ethereum",
+      "type": "liquid_restaking",
+      "token": "pufETH",
+      "contracts": {
+        "puffer_vault_v2": {
+          "address": "0xd9a442856c234a39a81a089c06451ebaa4306a72",
+          "description": "Main Puffer Vault - deposits, withdrawals, rewards"
+        },
+        "timelock": {
+          "address": "0x3c28b7c7ba1a1f55c9ce66b263b33b204f2126ea",
+          "description": "Timelock for governance operations"
+        },
+        "xpufeth": {
+          "address": "0xd7d2802f6b19843ac4dfe25022771fd83b5a7464",
+          "description": "xPufETH - L2 bridge token"
+        }
+      },
+      "events": {
+        "exit_fee_set": {
+          "topic0": "0xb10a745484e9798f0014ea028d76169706f92e7eea5d5bb66001c1400769785d",
+          "signature": "ExitFeeBasisPointsSet(uint256,uint256)",
+          "severity": "CRITICAL",
+          "category": "Fee & Revenue Parameters"
+        },
+        "treasury_exit_fee_set": {
+          "topic0": "0xa7796e1082fdc87b0974e7931cd1ec29b95aa83bc2b702ccda0826c0c304af62",
+          "signature": "TreasuryExitFeeBasisPointsSet(uint96 previousFee, uint96 newFee, address indexed previousTreasury, address indexed newTreasury)",
+          "severity": "CRITICAL",
+          "category": "Fee & Revenue Parameters"
+        },
+        "upgraded": {
+          "topic0": "0xbc7cd75a20ee27fd9adebab32041f755214dbc6bffa90cc0225b39da2e5c2d3b",
+          "signature": "Upgraded(address indexed implementation)",
+          "severity": "CRITICAL",
+          "category": "Upgrade"
+        },
+        "deposit": {
+          "topic0": "0xdcbc1c05240f31ff3ad067ef1ee35ce4997762752e3a095284754544f4c709d7",
+          "signature": "Deposit(address indexed sender, address indexed owner, uint256 assets, uint256 shares)",
+          "severity": "INFO",
+          "category": "Size & Flow"
+        },
+        "withdraw": {
+          "topic0": "0xfbde797d201c681b91056529119e0b02407c7bb96a4a2c75c01fc9667232c8db",
+          "signature": "Withdraw(address indexed sender, address indexed receiver, address indexed owner, uint256 assets, uint256 shares)",
+          "severity": "INFO",
+          "category": "Size & Flow"
+        },
+        "requested_withdrawals": {
+          "topic0": "0x7dac5a8ab4fe1710dfba58441ca15750a9c71877b358e90aac49fc80b293e617",
+          "signature": "RequestedWithdrawals(uint256[] requestIds)",
+          "severity": "INFO",
+          "category": "Size & Flow"
+        },
+        "claimed_withdrawals": {
+          "topic0": "0xfe1f3a60946e634f858dc1f2f911c04cba9dc419a19abcb1bb1ce905ed79e325",
+          "signature": "ClaimedWithdrawals(uint256[] requestIds)",
+          "severity": "INFO",
+          "category": "Size & Flow"
+        },
+        "updated_rewards": {
+          "topic0": "0x3a278b4e83c8793751d35f41b90435c742acf0dfdd54a8cbe09aa59720db93a5",
+          "signature": "UpdatedTotalRewardsAmount(uint256 previousTotalRewardsAmount, uint256 newTotalRewardsAmount, uint256 depositedETHAmount)",
+          "severity": "INFO",
+          "category": "Rewards & Fee Take"
+        },
+        "delay_changed": {
+          "topic0": "0xe238f342cc2d86b842f1511bd768de5dbea53639f6b5335c5d877543bc355c71",
+          "signature": "DelayChanged(uint256,uint256)",
+          "severity": "HIGH",
+          "category": "Timelock Configuration"
+        },
+        "pauser_changed": {
+          "topic0": "0x95bb211a5a393c4d30c3edc9a745825fba4e6ad3e3bb949e6bf8ccdfe431a811",
+          "signature": "PauserChanged(address oldPauser, address newPauser)",
+          "severity": "HIGH",
+          "category": "Emergency Switches"
+        },
+        "tx_canceled": {
+          "topic0": "0x4b02192b257234d0b6923d1cf041a4b39c504132836d60650632cd161c29ba7f",
+          "signature": "TransactionCanceled(bytes32 indexed txHash, address indexed target, bytes callData, uint256 indexed operationId)",
+          "severity": "HIGH",
+          "category": "Governance Proposal Execution"
+        },
+        "tx_executed": {
+          "topic0": "0xc7c496b6b1839782c38a269d6c0426f05129d0374b7ee175e8571f96e21e02ca",
+          "signature": "TransactionExecuted(bytes32 indexed txHash, address indexed target, bytes callData, uint256 indexed operationId)",
+          "severity": "HIGH",
+          "category": "Governance Proposal Execution"
+        },
+        "tx_queued": {
+          "topic0": "0x5548e4b06f16c2bb2224a884464ab659f6284c75e5bd7ffc9d73c32ca7d5d7be",
+          "signature": "TransactionQueued(bytes32 indexed txHash, address indexed target, bytes callData, uint256 indexed operationId, uint256 lockedUntil)",
+          "severity": "HIGH",
+          "category": "Governance Proposal Execution"
+        },
+        "bridge_limits_set": {
+          "topic0": "0x93f3bbfe8cfb354ec059175107653f49f6eb479a8622a7d83866ea015435c944",
+          "signature": "BridgeLimitsSet(uint256 mintingLimit, uint256 burningLimit, address indexed bridge)",
+          "severity": "CRITICAL",
+          "category": "Parameter Configuration Changes"
+        },
+        "lockbox_set": {
+          "topic0": "0xfa2e15ea41196e438f0593ecdd6036acd83bdfcd39d627b77c17eab43f376a39",
+          "signature": "LockboxSet(address lockbox)",
+          "severity": "CRITICAL",
+          "category": "Parameter Configuration Changes"
+        }
+      },
+      "example_queries": {
+        "deposits": "SELECT * FROM ethereum.logs WHERE contract_address = 0xd9a442856c234a39a81a089c06451ebaa4306a72 AND topic0 = 0xdcbc1c05240f31ff3ad067ef1ee35ce4997762752e3a095284754544f4c709d7",
+        "withdrawals": "SELECT * FROM ethereum.logs WHERE contract_address = 0xd9a442856c234a39a81a089c06451ebaa4306a72 AND topic0 = 0xfbde797d201c681b91056529119e0b02407c7bb96a4a2c75c01fc9667232c8db",
+        "governance": "SELECT * FROM ethereum.logs WHERE contract_address = 0x3c28b7c7ba1a1f55c9ce66b263b33b204f2126ea"
+      }
+    },
+    "renzo": {
+      "name": "Renzo",
+      "chain": "ethereum",
+      "type": "liquid_restaking",
+      "tokens": [
+        "ezETH",
+        "pzETH",
+        "ezREZ",
+        "ezEIGEN",
+        "REZ"
+      ],
+      "contracts": {
+        "restake_manager": {
+          "address": "0x74a09653A083691711cF8215a6ab074BB4e99ef5",
+          "description": "Main entry point - users deposit and withdraw"
+        },
+        "withdraw_queue": {
+          "address": "0x5efc9D10E42FB517456f4ac41EB5e2eBe42C8918",
+          "description": "Handles withdrawal requests and claims"
+        },
+        "renzo_multisig": {
+          "address": "0xD1e6626310fD54Eceb5b9a51dA2eC329D6D4B68A",
+          "description": "Gnosis Safe (4-of-6) - TIMELOCK_ADMIN_ROLE"
+        },
+        "role_manager": {
+          "address": "0x4994EFc62101A9e3F885d872514c2dC7b3235849",
+          "description": "Central permission registry - 17 admin roles"
+        },
+        "proxy_admin": {
+          "address": "0x91625601e2BbBEb7171C40c79FadBCFbFf6A1982",
+          "description": "Admin of ezETH-related proxies"
+        },
+        "timelock_controller": {
+          "address": "0x81F6e9914136Da1A1d3b1eFd14F7E0761c3d4cc7",
+          "description": "Timelock admin of ProxyAdmin"
+        },
+        "ezeth": {
+          "address": "0xbf5495Efe5DB9ce00f80364C8B423567e58d2110",
+          "description": "Renzo Liquid Restaking ETH (EigenLayer)"
+        },
+        "pzeth": {
+          "address": "0x8c9532a60e0e7c6bbd2b2c1303f63ace1c3e9811",
+          "description": "Renzo Liquid Restaking LST (Symbiotic)"
+        },
+        "ezrez": {
+          "address": "0x77b1183e730275f6a8024ce53d54bcc12b368f60",
+          "description": "Renzo Restaked REZ token"
+        },
+        "ezeigen": {
+          "address": "0xd4fcde9bb1d746Dd7e5463b01Dd819EE06aF25db",
+          "description": "Renzo Restaked EIGEN token"
+        },
+        "pzeth_multisig": {
+          "address": "0x81698f87C6482bF1ce9bFcfC0F103C4A0Adf0Af0",
+          "description": "Gnosis Safe (5-of-8) - owns pzETH ProxyAdmin"
+        },
+        "pzeth_proxy_admin": {
+          "address": "0x985e459801d37749c331bbd2673b665b9114fb01",
+          "description": "Admin of pzETH proxy"
+        },
+        "symbiotic_vault": {
+          "address": "0xa88e91cEF50b792f9449e2D4C699b6B3CcE1D19F",
+          "description": "Aggregates deposits, delegation/withdrawal policy"
+        },
+        "dc_wsteth": {
+          "address": "0xC329400492c6ff2438472D4651Ad17389fCb843a",
+          "description": "Tracks slashable wstETH, enforces limits"
+        },
+        "rez_token": {
+          "address": "0x3B50805453023a91a8bf641e279401a0b23FA6F9",
+          "description": "Renzo Governance Token"
+        },
+        "rez_staking": {
+          "address": "0x1736011D3E075351B319DBC1da28Dac68Ea830A6",
+          "description": "REZ Token Staking Contract"
+        },
+        "renzo_oracle": {
+          "address": "0x5a12796f7e7EBbbc8a402667d266d2e65A814042",
+          "description": "Price feeds, exchange rate (Chainlink)"
+        },
+        "risk_oracle_middleware": {
+          "address": "0x08921F17A32110F8df44A3d5007F2acd09Cfae6d",
+          "description": "Emergency controls, pause states, cooldown"
+        },
+        "eigenlayer_strategy_manager": {
+          "address": "0x858646372CC42E1A627fcE94aa7A7033e7CF075A",
+          "description": "EigenLayer StrategyManager"
+        },
+        "xerc20_factory": {
+          "address": "0x9BCE21489a7A85ed475c9e9D0Dc94b4E6A1aEbF3",
+          "description": "Factory for xERC20 tokens"
+        },
+        "mainnet_lockbox": {
+          "address": "0xC8140dA31E6bCa19b287cC35531c2212763C2059",
+          "description": "Mints ezETH on L2 for ezETH on L1"
+        },
+        "l1_ezeth_xerc20": {
+          "address": "0x2416092f143378750bb29b79ed961ab195cceea5",
+          "description": "xRenzoDeposit mints ezETH on L2"
+        },
+        "xrenzo_bridge": {
+          "address": "0xc1036D6bBa2FE24c65823110B348Ee80D3386ACd",
+          "description": "bridgeDeposit() unwraps wETH to ETH"
+        }
+      },
+      "storage_slots": {
+        "admin_address": "0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103",
+        "implementation_address": "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc"
+      },
+      "view_functions": {
+        "calculateTVLs": "0xff9969cd",
+        "getOperatorDelegatorsLength": "0x4f909633",
+        "getCollateralTokensLength": "0x75c745a6",
+        "paused": "0x5c975abb"
+      },
+      "example_queries": {
+        "ezeth_transfers": "SELECT * FROM erc20_ethereum.evt_transfer WHERE contract_address = 0xbf5495Efe5DB9ce00f80364C8B423567e58d2110",
+        "restake_events": "SELECT * FROM ethereum.logs WHERE contract_address = 0x74a09653A083691711cF8215a6ab074BB4e99ef5",
+        "withdraw_events": "SELECT * FROM ethereum.logs WHERE contract_address = 0x5efc9D10E42FB517456f4ac41EB5e2eBe42C8918"
+      }
+    },
+    "frax_ether": {
+      "name": "Frax Ether",
+      "chain": "ethereum",
+      "type": "liquid_staking",
+      "tokens": [
+        "frxETH",
+        "sfrxETH"
+      ],
+      "contracts": {
+        "frxeth": {
+          "address": "0x5E8422345238F34275888049021821E8E08CAa1f",
+          "description": "ERC-20 token, stablecoin pegged to ETH (1 frxETH = 1 ETH)"
+        },
+        "sfrxeth_vault": {
+          "address": "0xac3E018457B222d93114458476f3E3416Abbe38F",
+          "description": "ERC-4626 vault - accrues staking yield, redeemable at greater exchange rate"
+        },
+        "frax_ether_minter": {
+          "address": "0x7Bc6bad540453360F744666D625fec0ee1320cA3",
+          "description": "Mints frxETH on ETH deposit, spins up validators when balance > 32 ETH"
+        },
+        "ether_router": {
+          "address": "0x5acAf61d339dd123e60ba450Ea38fbC49445007C",
+          "description": "Middleman for ETH flows - distributes to LendingPool, RedemptionQueue, Curve AMO"
+        },
+        "redemption_queue_v2": {
+          "address": "0xfDC69e6BE352BD5644C438302DE4E311AAD5565b",
+          "description": "frxETH -> ETH redemption with waiting period, NFT ticket system"
+        },
+        "lending_pool": {
+          "address": "0x24A1d1671a3Bd1C3cABb9B10724a4127d84e1Da0",
+          "description": "ETH lending to ValidatorPools, factory for deploying new VPs"
+        },
+        "curve_lsd_amo": {
+          "address": "0xEcb9bBb97BD3C23e8f176075EDB3c68B9a1869Ae",
+          "description": "Invests unused ETH into Convex farms for passive yield"
+        },
+        "beacon_oracle": {
+          "address": "0xA2901F3EE8f4E9F5baC5379BC0CD1F8341280AB5",
+          "description": "Monitors validators, triggers exits for unhealthy positions, calculates borrowed credit"
+        }
+      },
+      "notes": {
+        "validator_pools": "Users can create their own ValidatorPool through LendingPool (min 8 ETH deposit)",
+        "withdrawal_credential": "All validators share the same withdrawal credential (Frax treasury)",
+        "redemption": "No quick redemption option - waiting period depends on Beacon Chain exit queue length"
+      },
+      "example_queries": {
+        "frxeth_transfers": "SELECT * FROM erc20_ethereum.evt_transfer WHERE contract_address = 0x5E8422345238F34275888049021821E8E08CAa1f",
+        "sfrxeth_deposits": "SELECT * FROM ethereum.logs WHERE contract_address = 0xac3E018457B222d93114458476f3E3416Abbe38F",
+        "minter_events": "SELECT * FROM ethereum.logs WHERE contract_address = 0x7Bc6bad540453360F744666D625fec0ee1320cA3"
+      }
+    }
+  },
+  "bnb": {
+    "venus": {
+      "name": "Venus",
+      "chain": "bnb",
+      "type": "lending",
+      "contracts": {
+        "guardian_1": {
+          "address": "0x7B1AE5Ea599bC56734624b95589e7E8E64C351c9",
+          "description": "Gnosis Safe for critical risk parameters (3/5 multisig)"
+        },
+        "guardian_2": {
+          "address": "0x1C2CAc6ec528c20800B2fe734820D87b581eAA6B",
+          "description": "Gnosis Safe for pause/resume market (3/5 multisig)"
+        },
+        "guardian_3": {
+          "address": "0x3a3284dC0FaFfb0b5F0d074c4C704D14326C98cF",
+          "description": "Gnosis Safe for oracle configurations (3/5 multisig)"
+        },
+        "normal_timelock": {
+          "address": "0x939bD8d64c0A9583A7Dcea9933f7b21697ab6396",
+          "description": "Normal Timelock (2 days delay)"
+        },
+        "fast_track_timelock": {
+          "address": "0x555ba73dB1b006F3f2C7dB7126d6e4343aDBce02",
+          "description": "Fast Track Timelock"
+        },
+        "critical_timelock": {
+          "address": "0x213c446ec11e45b15a6E29C1C1b402B8897f606d",
+          "description": "Critical Timelock"
+        },
+        "comptroller": {
+          "address": "0xfD36E2c2a6789Db23113685031d7F16329158384",
+          "description": "Main Comptroller - protocol pause, market config, admin"
+        },
+        "vbnb_admin": {
+          "address": "0x9A7890534d9d91d473F28cB97962d176e2B65f1d",
+          "description": "vBNB Admin contract"
+        },
+        "vbep20_delegate": {
+          "address": "0x33d17f1e6107cd4d711b56eb0094bf39a471a8b5",
+          "description": "VBep20 Delegate - reserve management"
+        },
+        "liquidator": {
+          "address": "0x0870793286aaDA55D39CE7f82fb2766e8004cF43",
+          "description": "Liquidator contract with allowlist"
+        },
+        "governor_bravo": {
+          "address": "0x2d56dC077072B53571b8252008C60e945108c75a",
+          "description": "GovernorBravoDelegate - governance proposals"
+        }
+      },
+      "events": {
+        "changed_threshold": {
+          "topic0": "0x610f7ff2b304ae8903c3de74c60c6ab1f7d6226b3f52c5161905bb5ad4039c93",
+          "signature": "ChangedThreshold(uint256 threshold)"
+        },
+        "added_owner": {
+          "topic0": "0x9465fa0c962cc76958e6373a993326400c1c94f8be2fe3a952adfa7f60b2ea26",
+          "signature": "AddedOwner(address owner)"
+        },
+        "removed_owner": {
+          "topic0": "0xf8d49fc529812e9a7c5c50e69c20f0dccc0db8fa95c98bc58cc9a4f1c1299eaf",
+          "signature": "RemovedOwner(address owner)"
+        },
+        "action_protocol_paused": {
+          "topic0": "0xd7500633dd3ddd74daa7af62f8c8404c7fe4a81da179998db851696bed004b38",
+          "signature": "ActionProtocolPaused(bool state)",
+          "contract": "Comptroller"
+        },
+        "action_paused_market": {
+          "topic0": "0x35007a986bcd36d2f73fc7f1b73762e12eadb4406dd163194950fd3b5a6a827d",
+          "signature": "ActionPausedMarket(VToken indexed vToken, Action indexed action, bool pauseState)",
+          "contract": "Comptroller"
+        },
+        "new_implementation": {
+          "topic0": "0xd604de94d45953f9138079ec1b82d533cb2160c906d1076d1f7ed54befbca97a",
+          "signature": "NewImplementation(address oldImplementation, address newImplementation)"
+        },
+        "new_admin": {
+          "topic0": "0xf9ffabca9c8276e99321725bcb43fb076a6c66a54b7f21c4e8146d8519b417dc",
+          "signature": "NewAdmin(address oldAdmin, address newAdmin)"
+        },
+        "new_pause_guardian": {
+          "topic0": "0x0613b6ee6a04f0d09f390e4d9318894b9f6ac7fd83897cd8d18896ba579c401e",
+          "signature": "NewPauseGuardian(address oldPauseGuardian, address newPauseGuardian)"
+        },
+        "new_reserve_factor": {
+          "topic0": "0xaaa68312e2ea9d50e16af5068410ab56e1a1fd06037b1a35664812c30f821460",
+          "signature": "NewReserveFactor(uint256 oldReserveFactorMantissa, uint256 newReserveFactorMantissa)"
+        },
+        "proposal_created": {
+          "topic0": "0xc8df7ff219f3c0358e14500814d8b62b443a4bebf3a596baa60b9295b1cf1bde",
+          "signature": "ProposalCreated(...)",
+          "contract": "GovernorBravo"
+        },
+        "proposal_executed": {
+          "topic0": "0x712ae1383f79ac853f8d882153778e0260ef8f03b504e2866e0593e04d2b291f",
+          "signature": "ProposalExecuted(uint id)",
+          "contract": "GovernorBravo"
+        }
+      },
+      "example_queries": {
+        "protocol_pause": "SELECT * FROM bnb.logs WHERE contract_address = 0xfD36E2c2a6789Db23113685031d7F16329158384 AND topic0 = 0xd7500633dd3ddd74daa7af62f8c8404c7fe4a81da179998db851696bed004b38",
+        "governance_proposals": "SELECT * FROM bnb.logs WHERE contract_address = 0x2d56dC077072B53571b8252008C60e945108c75a AND topic0 = 0xc8df7ff219f3c0358e14500814d8b62b443a4bebf3a596baa60b9295b1cf1bde"
+      }
+    }
+  },
+  "avalanche": {
+    "benqi": {
+      "name": "Benqi",
+      "chain": "avalanche_c",
+      "type": "liquid_staking",
+      "token": "sAVAX",
+      "contracts": {
+        "staked_avax": {
+          "address": "0x2b2C81e08f1Af8835a78Bb2A90AE924ACE0eA4bE",
+          "description": "Core liquid staking token - holds all staked AVAX, controls sAVAX exchange rate"
+        },
+        "veqi": {
+          "address": "0x7Ee65Fdc1C534A6b4f9ea2Cc3ca9aC8d6c602aBd",
+          "description": "Vote-escrowed QI for governance"
+        },
+        "gauge_controller": {
+          "address": "0x14593cb3Ffe270a72862Eb08CeB57Bc3D4DdC16C",
+          "description": "Controls veQI voting weights for gauge distribution"
+        },
+        "reward_timelock": {
+          "address": "0x09C1E991870cbC01009a4b49397A4f2a127D3784",
+          "description": "Timelock queue for reward accrual (24h delay)"
+        },
+        "pause_guardian": {
+          "address": "0x10f3dd258707A398964a286D9F2EF556C6Ad82E6",
+          "description": "Emergency pause guardian for sAVAX"
+        },
+        "admin_multisig": {
+          "address": "0x832c971F7C9f9a28789A934502010e74D8E489Cd",
+          "description": "Gnosis Safe Admin MultiSig"
+        },
+        "pause_guardian_multisig": {
+          "address": "0x30d62267874DdA4D32Bb28ddD713f77d1aa99159",
+          "description": "Gnosis Safe PauseGuardian MultiSig"
+        }
+      },
+      "monitoring_coverage": {
+        "staked_avax": [
+          "Size & Flow",
+          "Exchange Rate Soundness",
+          "Rewards & Fee Take",
+          "Exit Paths",
+          "Emergency Switches",
+          "Deposit Caps",
+          "Withdrawal Params"
+        ],
+        "veqi": [
+          "Staked Assets (locked QI)",
+          "Exit Paths (lock duration)",
+          "Emergency Switches",
+          "Parameters (maxCap)"
+        ],
+        "gauge_controller": [
+          "Vote allocation",
+          "Parameters (gauge weights)",
+          "Whitelist/Blacklist (gauge additions/removals)"
+        ],
+        "reward_timelock": [
+          "Rewards & Fee Take",
+          "Update Mechanism & Freshness",
+          "Parameters (threshold)",
+          "Emergency Switches"
+        ]
+      },
+      "example_queries": {
+        "savax_transfers": "SELECT * FROM erc20_avalanche_c.evt_transfer WHERE contract_address = 0x2b2C81e08f1Af8835a78Bb2A90AE924ACE0eA4bE",
+        "staking_events": "SELECT * FROM avalanche_c.logs WHERE contract_address = 0x2b2C81e08f1Af8835a78Bb2A90AE924ACE0eA4bE"
+      }
+    }
+  },
+  "solana": {
+    "jupiter": {
+      "name": "Jupiter",
+      "chain": "solana",
+      "type": "dex_aggregator",
+      "program_ids": {
+        "jupiter_v3": "jup3YeL8QhtSx1e253b2FDvsMNC87fDrgQZivbrndc9",
+        "jupiter_v4": "jupr81YtYssSyPt8jbnGuiWon5f6x9TcDEFxYe3Bdzi",
+        "jupiter_v5": "jupnw4B6Eqs7ft6rxpzYLJZYSnrpRgPcr589n5Kv4oc",
+        "jupiter_v6": "jupeiUmn818Jg1ekPURTpr4mFo29p46vygyykFJ3wZC",
+        "jupiter_v7": "jup7TthsMgcR9Y3L277b8Eo9uboVSmu1utkuXHNUKar"
+      },
+      "all_program_ids": [
+        "jup3YeL8QhtSx1e253b2FDvsMNC87fDrgQZivbrndc9",
+        "jupr81YtYssSyPt8jbnGuiWon5f6x9TcDEFxYe3Bdzi",
+        "jupnw4B6Eqs7ft6rxpzYLJZYSnrpRgPcr589n5Kv4oc",
+        "jupeiUmn818Jg1ekPURTpr4mFo29p46vygyykFJ3wZC",
+        "jup7TthsMgcR9Y3L277b8Eo9uboVSmu1utkuXHNUKar"
+      ],
+      "example_queries": {
+        "user_count": "SELECT COUNT(DISTINCT tx_signer) as users\nFROM solana.instruction_calls\nWHERE executing_account IN (\n  'jup3YeL8QhtSx1e253b2FDvsMNC87fDrgQZivbrndc9',\n  'jupr81YtYssSyPt8jbnGuiWon5f6x9TcDEFxYe3Bdzi',\n  'jupnw4B6Eqs7ft6rxpzYLJZYSnrpRgPcr589n5Kv4oc',\n  'jupeiUmn818Jg1ekPURTpr4mFo29p46vygyykFJ3wZC',\n  'jup7TthsMgcR9Y3L277b8Eo9uboVSmu1utkuXHNUKar')\n  AND block_time >= NOW() - interval '7' day",
+        "daily_transactions": "SELECT DATE_TRUNC('day', block_time) as day, COUNT(*) as tx_count\nFROM solana.instruction_calls\nWHERE executing_account IN (\n  'jup3YeL8QhtSx1e253b2FDvsMNC87fDrgQZivbrndc9',\n  'jupr81YtYssSyPt8jbnGuiWon5f6x9TcDEFxYe3Bdzi',\n  'jupnw4B6Eqs7ft6rxpzYLJZYSnrpRgPcr589n5Kv4oc',\n  'jupeiUmn818Jg1ekPURTpr4mFo29p46vygyykFJ3wZC',\n  'jup7TthsMgcR9Y3L277b8Eo9uboVSmu1utkuXHNUKar')\nGROUP BY 1 ORDER BY 1 DESC"
+      }
+    },
+    "kamino": {
+      "name": "Kamino Lend",
+      "chain": "solana",
+      "type": "lending",
+      "dune_schema": "kamino_lend_solana",
+      "decoded_tables": {
+        "withdraw_v2": "kamino_lend_solana.kamino_lending_call_withdrawobligationcollateralandredeemreservecollateralv2",
+        "deposit_v2": "kamino_lend_solana.kamino_lending_call_depositreserveliquidityandobligationcollateralv2",
+        "borrow_v2": "kamino_lend_solana.kamino_lending_call_borrowobligationliquidityv2",
+        "repay_v2": "kamino_lend_solana.kamino_lending_call_repayobligationliquidityv2"
+      },
+      "common_fields": [
+        "call_block_time",
+        "call_tx_id",
+        "call_tx_signer",
+        "call_log_messages"
+      ],
+      "example_queries": {
+        "large_operations": "-- Kamino Lend > $10M 操作\nWITH all_txns AS (\n    SELECT call_block_time AS time, call_tx_id AS tx_id, 'Withdraw' AS action, call_tx_signer AS user, call_log_messages\n    FROM kamino_lend_solana.kamino_lending_call_withdrawobligationcollateralandredeemreservecollateralv2\n    WHERE call_block_time >= NOW() - INTERVAL '24' HOUR\n    UNION ALL\n    SELECT call_block_time, call_tx_id, 'Deposit', call_tx_signer, call_log_messages\n    FROM kamino_lend_solana.kamino_lending_call_depositreserveliquidityandobligationcollateralv2\n    WHERE call_block_time >= NOW() - INTERVAL '24' HOUR\n    UNION ALL\n    SELECT call_block_time, call_tx_id, 'Borrow', call_tx_signer, call_log_messages\n    FROM kamino_lend_solana.kamino_lending_call_borrowobligationliquidityv2\n    WHERE call_block_time >= NOW() - INTERVAL '24' HOUR\n    UNION ALL\n    SELECT call_block_time, call_tx_id, 'Repay', call_tx_signer, call_log_messages\n    FROM kamino_lend_solana.kamino_lending_call_repayobligationliquidityv2\n    WHERE call_block_time >= NOW() - INTERVAL '24' HOUR\n)\nSELECT * FROM all_txns",
+        "daily_volume": "SELECT DATE_TRUNC('day', call_block_time) as day, COUNT(*) as tx_count\nFROM kamino_lend_solana.kamino_lending_call_depositreserveliquidityandobligationcollateralv2\nGROUP BY 1 ORDER BY 1 DESC"
+      }
+    },
+    "orca": {
+      "name": "Orca Whirlpool",
+      "chain": "solana",
+      "type": "dex",
+      "spellbook_table": "orca_whirlpool.trades",
+      "decoded_tables": {
+        "swap": "whirlpool_solana.whirlpool_call_swap",
+        "initialize_pool": "whirlpool_solana.whirlpool_call_initializePool",
+        "initialize_fee_tier": "whirlpool_solana.whirlpool_call_initializeFeeTier",
+        "set_fee_rate": "whirlpool_solana.whirlpool_call_setFeeRate",
+        "spl_transfer": "spl_token_solana.spl_token_call_transfer"
+      },
+      "key_fields": {
+        "swap": [
+          "call_block_time",
+          "call_tx_id",
+          "call_tx_signer",
+          "account_whirlpool",
+          "aToB",
+          "call_is_inner",
+          "call_outer_executing_account",
+          "call_outer_instruction_index"
+        ],
+        "pool": [
+          "account_whirlpool",
+          "account_tokenMintA",
+          "account_tokenMintB",
+          "account_tokenVaultA",
+          "account_tokenVaultB",
+          "tickSpacing"
+        ]
+      },
+      "example_queries": {
+        "simple_trades": "SELECT * FROM orca_whirlpool.trades WHERE block_time >= NOW() - INTERVAL '7' day",
+        "daily_volume": "SELECT\n    DATE_TRUNC('day', block_time) AS day,\n    SUM(amount_usd) AS volume,\n    COUNT(*) AS trade_count\nFROM orca_whirlpool.trades\nGROUP BY 1\nORDER BY 1 DESC",
+        "top_pools": "SELECT\n    token_pair,\n    SUM(amount_usd) AS volume,\n    COUNT(*) AS trade_count\nFROM orca_whirlpool.trades\nWHERE block_time >= NOW() - INTERVAL '30' day\nGROUP BY 1\nORDER BY 2 DESC\nLIMIT 20",
+        "raw_swaps": "-- 使用底层 decoded 表查询特定池子\nSELECT \n    sp.call_block_time,\n    sp.call_tx_id,\n    sp.call_tx_signer as trader,\n    sp.account_whirlpool,\n    sp.aToB\nFROM whirlpool_solana.whirlpool_call_swap sp\nWHERE sp.account_whirlpool = 'YOUR_POOL_ADDRESS'\n  AND sp.call_block_time >= NOW() - INTERVAL '7' day"
+      }
+    }
+  },
+  "aptos": {
+    "amnis": {
+      "name": "Amnis Finance",
+      "chain": "aptos",
+      "type": "liquid_staking",
+      "token": "amAPT",
+      "module_address": "0x111ae3e5bc816a5e63c2da97d0aa3886519e0cd5e4b046659fa35796bd11542a",
+      "events": {
+        "mint_event": {
+          "event_type": "0x111ae3e5bc816a5e63c2da97d0aa3886519e0cd5e4b046659fa35796bd11542a::router::MintEvent",
+          "description": "amAPT minting event",
+          "data_field": "$.amapt",
+          "decimals": 8
+        },
+        "withdraw_event": {
+          "event_type": "0x111ae3e5bc816a5e63c2da97d0aa3886519e0cd5e4b046659fa35796bd11542a::router::WithdrawEvent",
+          "description": "Withdrawal event",
+          "data_field": "$.amount",
+          "decimals": 8
+        }
+      },
+      "example_queries": {
+        "daily_supply": "SELECT \n    block_date AS Date,\n    SUM(Amount) AS Daily_Change,\n    SUM(SUM(Amount)) OVER (ORDER BY block_date ASC) AS Total_Supply\nFROM (\n    SELECT block_date, CAST(JSON_EXTRACT_SCALAR(data, '$.amapt') AS DOUBLE)/1e8 AS Amount\n    FROM aptos.events\n    WHERE event_type = '0x111ae3e5bc816a5e63c2da97d0aa3886519e0cd5e4b046659fa35796bd11542a::router::MintEvent' AND tx_success\n    \n    UNION ALL\n    \n    SELECT block_date, -CAST(JSON_EXTRACT_SCALAR(data, '$.amount') AS DOUBLE)/1e8 AS Amount\n    FROM aptos.events\n    WHERE event_type = '0x111ae3e5bc816a5e63c2da97d0aa3886519e0cd5e4b046659fa35796bd11542a::router::WithdrawEvent' AND tx_success\n)\nGROUP BY 1 ORDER BY 1 DESC"
+      }
+    }
+  }
+}
